@@ -1,0 +1,54 @@
+[project]
+name = "onthat"
+version = "0.1.0"
+description = "A shared memory for your team's coding agents: who is on what, and what they learned."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "The Onthat authors" }]
+keywords = ["claude-code", "codex", "coding-agents", "mcp", "team"]
+requires-python = ">=3.12"
+dependencies = [
+    "mcp>=2.3.0",
+    "truststore>=0.10",  # already installed with mcp: HTTPS checks the OS trust store
+]
+
+[project.optional-dependencies]
+hub = [
+    "starlette>=1.7",
+    "uvicorn>=0.54",
+    "pyjwt[crypto]>=2.10.1",
+    "python-multipart>=0.0.32",
+]
+
+[project.urls]
+Repository = "https://github.com/mangate-ai/onthat"
+
+[project.scripts]
+onthat = "onthat.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/onthat"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-xdist>=3.6",
+    "ruff>=0.6",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+addopts = "-p pytester -n 4"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

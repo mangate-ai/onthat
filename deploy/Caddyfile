@@ -1,0 +1,24 @@
+# Caddy: the public HTTPS front for the hub's laptop API. Let's Encrypt issues the
+# cert once the API host resolves to this VM (DNS-only) and :80/:443 are open.
+#
+# The site address is ONTHAT_API_HOST from /etc/onthat/site.env, which a systemd drop-in that
+# provision.sh installs (caddy.service.d/onthat.conf) puts in Caddy's environment.
+#
+# Only /v1/* reaches the hub. The same listener also serves the assistant's read server at
+# /internal/mcp/<token>, which must stay unreachable from outside: it gets the 404 below,
+# and the hub also refuses any /internal request that carries X-Via-Caddy. That second wall
+# holds only while every proxied request is stamped, so keep the header_up line on every
+# reverse_proxy in this file.
+#
+# No `log` directive on purpose: Caddy writes no access log, so no paths or tokens reach disk.
+{$ONTHAT_API_HOST} {
+	handle /v1/* {
+		reverse_proxy 127.0.0.1:8787 {
+			# header_up replaces any client-sent value, so a request cannot arrive without the stamp.
+			header_up X-Via-Caddy 1
+		}
+	}
+	handle {
+		respond 404
+	}
+}

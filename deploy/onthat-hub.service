@@ -1,0 +1,35 @@
+[Unit]
+Description=Onthat team hub (laptop API on 127.0.0.1:8787, web on :8788)
+After=network-online.target
+Wants=network-online.target
+# Restart-storm guard: crash-looping more than 5x in 5 min leaves it failed, not hot-looping.
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=onthat
+Group=onthat
+WorkingDirectory=/opt/onthat
+ExecStart=/opt/onthat/.venv/bin/onthat hub serve --config /etc/onthat/hub.toml
+# Output goes to journald (kept 7 days); the hub logs exception types, never values.
+Restart=always
+RestartSec=2
+# Files the hub creates (hub.db, the assistant's workdir) are private to user onthat.
+UMask=0077
+# The hub depends on exact claude CLI flags, so a CLI update is a deliberate step (deploy/GOOGLE-CLOUD.md),
+# not one the CLI makes by itself in the background. The `claude` children get the same setting
+# from their own environment allowlists (assistant.build_assistant_env, summarize.child_env).
+Environment=DISABLE_AUTOUPDATER=1
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+# SIGTERM goes to the hub alone. It stops its listeners, cancels a request still running after
+# 10 s (an Ask in flight; cancelling kills its `claude` child) and finishes its cleanup, which
+# can wait up to 30 s more for the guard's `claude auth status` thread (asyncio.run teardown).
+# 45 s = 10 s grace + 30 s guard + margin, so systemd never SIGKILLs it mid-cleanup.
+KillMode=mixed
+TimeoutStopSec=45
+
+[Install]
+WantedBy=multi-user.target

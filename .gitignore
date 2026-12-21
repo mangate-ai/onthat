@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+dist/
+# replay output: prompt-derived text, never committed
+onthat-out/
+# local agent and plan workspaces
+.superpowers/
+.claude/

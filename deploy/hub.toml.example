@@ -1,0 +1,78 @@
+# Onthat hub config. provision.sh copies this to /etc/onthat/hub.toml once, filling in api_url,
+# web_origin, domain and timezone from /etc/onthat/site.env; edit it there afterwards.
+# Read by `onthat hub serve --config /etc/onthat/hub.toml` (onthat-hub.service).
+
+db_path = "/var/lib/onthat/hub.db"
+
+# Laptop API, behind Caddy at https://<ONTHAT_API_HOST> (deploy/Caddyfile).
+# Keep api_host on loopback. This listener also serves /internal/mcp/<token>, the assistant's
+# read server: bound to anything but 127.0.0.1 it would be reachable without passing through
+# Caddy, which is what blocks /internal and stamps X-Via-Caddy for the hub to refuse it too.
+api_host = "127.0.0.1"
+api_port = 8787
+api_url = "https://hub-api.example.com"
+
+# Web, behind the IAP load balancer at https://<ONTHAT_WEB_HOST> (deploy/gcp-create-web-lb.sh).
+web_host = "0.0.0.0"
+web_port = 8788
+web_origin = "https://hub.example.com"
+# What the Join page tells developers to `uv tool install` (one word, no spaces): a fork or a
+# package index name works too. A private repo needs git+ssh://git@github.com/<owner>/onthat.git.
+install_source = "git+https://github.com/mangate-ai/onthat.git"
+# Paste the line gcp-create-web-lb.sh prints, then `sudo systemctl restart onthat-hub`.
+# Until it is set, the web listener serves only /healthz.
+# iap_audience = "/projects/<project number>/global/backendServices/<backend service id>"
+# The team's email domain (required): only its addresses may sign in.
+domain = "example.com"
+# More domains the same team signs in with (optional), e.g. extra_domains = ["example.org"].
+# IAP must let them in too: ONTHAT_EXTRA_DOMAINS for gcp-create-web-lb.sh.
+extra_domains = []
+# Emails that see the Admin page, e.g. admins = ["you@example.com"].
+admins = []
+
+# The team's timezone: "today" and "N days ago" are counted in it.
+timezone = "UTC"
+history_weeks = 8
+
+# The assistant (Ask and Overlaps, on the web pages only): off unless you turn it on. It sends
+# shared items to Claude, with an API key of the hub's own, never through anyone's Claude plan,
+# so its use is billed to that key. This file holds the key: keep it readable only by the hub.
+assistant = false
+# anthropic_api_key = "sk-ant-..."
+claude_bin = "/home/onthat/.local/bin/claude"
+assistant_workdir = "/var/lib/onthat/assistant"
+
+# Linear (optional). "hub" keeps every item on the hub only and never calls Linear. With
+# "hub+linear" the hub also keeps every shared item as one Linear issue in its sharer's team,
+# labelled `onthat`, unassigned (no "assigned to you" pings). Its state follows the work
+# (Todo, In Progress, In Review); Onthat closes it when the item leaves the board (Done after
+# a PR, else Canceled) or is unshared (Canceled).
+record = "hub"
+
+# Repos whose work is never sent to Onthat (optional): owner/name patterns, * and ? as wildcards.
+# The hub refuses their items, deletes those it already holds when it starts, and has every
+# laptop take back what it shared from them. Each laptop can add its own:
+# `onthat settings never-share PATTERN`.
+# never_share = ["Acme/secret-repo", "Acme/private-*"]
+
+# The team's repos (optional): owner/name patterns the Setup page's auto-share command names.
+# team_repos = ["Acme/*"]
+
+# Tables come last, after every key above: TOML keys after a table belong to it.
+# [linear]
+# client_id = "..."              # Onthat's own Linear app, so issues show as made by Onthat, not
+# client_secret = "..."          #   by a person (see docs/linear.md); only here
+# team = "ENG"                   # for people in no team, or several who picked none (Me page)
+# tickets = false                # true: approved work updates people's own open tickets (needs the Onthat app)
+# Or, in place of the app: api_key = "lin_api_..." (a personal key: its owner shows as the
+# author of every issue). Never both.
+
+# A read-only tool of the team's own that answers who is working on what (optional). When new
+# work starts, onthat_check also has each laptop's agent ask it, if that person connected it;
+# the Join page links its install page. Laptops get only these names: Onthat never calls the
+# tool and no credential for it passes through Onthat.
+# [also_ask]
+# name = "Atlas"                       # what people call it: letters, digits, spaces, hyphens
+# server = "atlas"                     # its MCP server's name in the agent
+# tools = ["who_is_on", "search"]      # 1 to 4 of its read-only tools
+# install_url = "https://example.com/atlas/install"   # its own install page (optional)

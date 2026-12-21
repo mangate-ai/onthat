@@ -1,0 +1,23 @@
+name: CI
+# Tests and lint on every pull request and push to main.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # A hung test stops here instead of after GitHub's 6 hours.
+    timeout-minutes: 15
+    steps:
+      # Actions are pinned to full commit SHAs, not tags: a moved tag cannot change what runs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - run: uv sync --frozen --extra hub --python 3.12
+      - run: uv run --frozen --extra hub --python 3.12 pytest -q
+      - run: uv run --frozen --extra hub --python 3.12 ruff check .
+      - run: uv run --frozen --extra hub --python 3.12 ruff format --check .

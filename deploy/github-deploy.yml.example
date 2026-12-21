@@ -1,0 +1,42 @@
+name: Deploy the hub
+# For your own fork, on Google Cloud: copy this to .github/workflows/deploy.yml. A push to main
+# then runs deploy/deploy.sh as on a laptop: over IAP SSH, the VM pulls main, runs the test
+# suite, restarts onthat-hub and rolls back if it fails or does not answer /healthz.
+# The site's values are repository variables (Settings → Secrets and variables → Actions →
+# Variables), as deploy/gcp-create-ci-deployer.sh prints them: ONTHAT_PROJECT, ONTHAT_ZONE,
+# ONTHAT_VM, ONTHAT_WIF_PROVIDER, ONTHAT_DEPLOYER_SA.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # One deploy at a time, and a running one is never cancelled (cut mid-SSH, it would leave
+    # the VM half reset). A newer queued run replaces an older queued one; each deploys main.
+    # deploy.sh also takes a lock on the VM, for a laptop deploy at the same time.
+    concurrency:
+      group: hub-deploy
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    # Worst case: a 15 min wait for the VM lock, then sync, tests, restart and a rollback.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # Workload Identity Federation: a short-lived token, no stored key
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          # Google accepts this token only from this repo's main, from this workflow file.
+          workload_identity_provider: ${{ vars.ONTHAT_WIF_PROVIDER }}
+          service_account: ${{ vars.ONTHAT_DEPLOYER_SA }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      - name: Deploy the hub (IAP SSH)
+        env:
+          ONTHAT_PROJECT: ${{ vars.ONTHAT_PROJECT }}
+          ONTHAT_ZONE: ${{ vars.ONTHAT_ZONE }}
+          ONTHAT_VM: ${{ vars.ONTHAT_VM }}
+        run: bash deploy/deploy.sh

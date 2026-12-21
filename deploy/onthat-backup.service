@@ -1,0 +1,25 @@
+[Unit]
+Description=Onthat hub backup: VACUUM INTO a temp copy, upload, delete the copy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=onthat
+Group=onthat
+UMask=0077
+# Type=oneshot has no start timeout by default: a stalled upload would keep the unit active
+# forever, skip ExecStopPost (the copy lingers) and stop the timer from ever starting it again.
+TimeoutStartSec=30min
+# A consistent copy while the hub keeps running (WAL). VACUUM INTO refuses an existing file.
+# The 5 s busy timeout rides out a momentary lock instead of failing the night.
+ExecStartPre=/usr/bin/rm -f /var/lib/onthat/backup.db
+ExecStart=/usr/bin/sqlite3 -cmd ".timeout 5000" /var/lib/onthat/hub.db "VACUUM INTO '/var/lib/onthat/backup.db'"
+# The bucket is ONTHAT_BUCKET in /etc/onthat/site.env (written by provision.sh); systemd reads
+# the file as root before it drops to user onthat. A missing file fails the run.
+EnvironmentFile=/etc/onthat/site.env
+# A new object name every night: the VM's account can create objects, not overwrite them.
+# ($$ and %% are systemd's escapes for $ and %: bash expands the bucket and refuses an empty one.)
+ExecStart=/bin/bash -c 'gcloud storage cp /var/lib/onthat/backup.db "gs://$${ONTHAT_BUCKET:?}/hub-$$(date -u +%%Y%%m%%dT%%H%%M%%SZ).db"'
+# Runs on success and on failure, so the local copy never lingers.
+ExecStopPost=/usr/bin/rm -f /var/lib/onthat/backup.db

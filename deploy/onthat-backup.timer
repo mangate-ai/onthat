@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly Onthat hub backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 UTC
+RandomizedDelaySec=10m
+# A night missed while the VM was down runs at the next boot.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
