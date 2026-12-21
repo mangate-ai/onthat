@@ -52,8 +52,8 @@ Leave that running. In a second terminal, invite yourself and run the command it
 onthat hub invite you@example.com --config ~/onthat-try/hub.toml
 ```
 
-To undo it all: `onthat hub leave`, `onthat uninstall-agent`, `uv tool uninstall onthat`, then
-delete `~/onthat-try`.
+To undo it all: `onthat hub leave`, `onthat uninstall-agent --yes`, `uv tool uninstall onthat`,
+then delete `~/onthat-try`.
 
 ## On your laptop
 
